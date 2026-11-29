@@ -1,4 +1,4 @@
-# CI: Bei jedem Push und Pull Request werden die Tests automatisch ausgeführt.
+# CI: Bei jedem Push und Pull Request laufen Tests und Supply-Chain-Prüfungen.
 # render.com deployt erst, wenn dieser Check grün ist (Auto-Deploy: "After CI Checks Pass").
 name: CI
 
@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # jeden Montag: neue Sicherheitslücken auch ohne Code-Änderung erkennen
 
 jobs:
   tests:
@@ -20,3 +22,18 @@ jobs:
         run: pip install -r requirements.txt pytest==9.2.0 httpx==0.28.1
       - name: Tests ausführen
         run: pytest -v
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+      - name: Bekannte Sicherheitslücken in Abhängigkeiten (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt --strict
+      - name: Integrität des Modells (SHA-256)
+        working-directory: model
+        run: sha256sum -c flugpreis_model.joblib.sha256

@@ -5,6 +5,7 @@ oder besser warten soll. Das ML-Modell wird mit Code/train.py trainiert.
 
 Lokal starten (im Projektordner):  uvicorn Code.main:app --reload
 """
+import hashlib
 import logging
 import time
 from enum import Enum
@@ -17,6 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 MODEL_PFAD = Path(__file__).resolve().parent.parent / "model" / "flugpreis_model.joblib"
+HASH_PFAD = MODEL_PFAD.with_name(MODEL_PFAD.name + ".sha256")
 INR_ZU_CHF = 0.0095          # ungefährer Wechselkurs, nur zur Orientierung
 MAX_TAGE = 49                # Das Modell kennt nur Buchungen 1-49 Tage vor Abflug
 SCHWELLE_WARTEN = 0.05       # Warten lohnt sich erst ab 5 % Ersparnis
@@ -24,6 +26,23 @@ SCHWELLE_WARTEN = 0.05       # Warten lohnt sich erst ab 5 % Ersparnis
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("flugpreis-check")
 
+
+
+def modell_pruefen(modell_pfad: Path = MODEL_PFAD, hash_pfad: Path = HASH_PFAD) -> str:
+    """Supply Chain: Vergleicht den SHA-256 des Modells mit dem erwarteten Wert.
+
+    joblib-Dateien sind Pickles und können beim Laden Code ausführen. Ein manipuliertes
+    Modell darf deshalb gar nicht erst geladen werden -> bei Abweichung startet der Service nicht.
+    """
+    erwartet = hash_pfad.read_text().split()[0]
+    ist = hashlib.sha256(modell_pfad.read_bytes()).hexdigest()
+    if ist != erwartet:
+        raise RuntimeError(f"Modell-Hash stimmt nicht! erwartet {erwartet}, ist {ist}. Modell wird nicht geladen.")
+    return ist
+
+
+MODELL_HASH = modell_pruefen()
+log.info("Modell-Hash geprüft: %s", MODELL_HASH)
 _modell = joblib.load(MODEL_PFAD)
 pipeline = _modell["pipeline"]
 FEATURES = _modell["features"]
@@ -150,7 +169,7 @@ def status():
 @app.get("/modell-info")
 def modell_info():
     """Welches Modell ist im Einsatz? Version, Trainingsdatum und Genauigkeit."""
-    return {**MODELL_INFO, "genauigkeit_mae_chf": chf(MODELL_INFO["mae_inr"]), "datensatz": "Flight Price Prediction (Kaggle), Inlandflüge Indien"}
+    return {**MODELL_INFO, "sha256": MODELL_HASH, "genauigkeit_mae_chf": chf(MODELL_INFO["mae_inr"]), "datensatz": "Flight Price Prediction (Kaggle), Inlandflüge Indien"}
 
 
 @app.post("/flugpreis-check", response_model=FlugpreisResponse)

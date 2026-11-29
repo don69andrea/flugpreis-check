@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
-from Code.main import app
+import pytest
+
+from Code.main import app, modell_pruefen
 
 client = TestClient(app)
 
@@ -44,3 +46,16 @@ def test_gleiche_stadt_abgelehnt():
 def test_ungueltige_tage_abgelehnt():
     assert client.post("/flugpreis-check", json={**FLUG, "tage_bis_abflug": 0}).status_code == 422
     assert client.post("/flugpreis-check", json={**FLUG, "tage_bis_abflug": 50}).status_code == 422
+
+
+def test_modell_hash_ok():
+    assert len(modell_pruefen()) == 64
+
+
+def test_manipuliertes_modell_wird_abgelehnt(tmp_path):
+    modell = tmp_path / "flugpreis_model.joblib"
+    modell.write_bytes(b"manipuliert")
+    hash_datei = tmp_path / "flugpreis_model.joblib.sha256"
+    hash_datei.write_text("0" * 64 + "  flugpreis_model.joblib\n")
+    with pytest.raises(RuntimeError, match="Hash stimmt nicht"):
+        modell_pruefen(modell, hash_datei)

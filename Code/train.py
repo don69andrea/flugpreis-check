@@ -5,6 +5,7 @@ zwischen den sechs grössten Städten Indiens. Preis in indischen Rupien (INR).
 
 Aufruf (im Projektordner):  python Code/train.py
 """
+import hashlib
 from datetime import date
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from sklearn.preprocessing import OrdinalEncoder
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "Clean_Dataset.csv"
 MODEL = ROOT / "model" / "flugpreis_model.joblib"
+HASH = MODEL.with_name(MODEL.name + ".sha256")
 MODELL_VERSION = "1.0.0"   # bei jedem Neutraining erhöhen
 
 KATEGORIEN = ["airline", "source_city", "destination_city", "departure_time", "stops", "class"]
@@ -69,6 +71,11 @@ def main() -> None:
     MODEL.parent.mkdir(exist_ok=True)
     joblib.dump({"pipeline": pipeline, "features": FEATURES, "werte": werte, "info": info}, MODEL)
     print(f"Modell gespeichert: {MODEL.relative_to(ROOT)} ({MODEL.stat().st_size / 1e6:.1f} MB)")
+
+    # Supply Chain: SHA-256-Fingerabdruck des Modells festhalten (Format wie `shasum -a 256`)
+    hash_wert = hashlib.sha256(MODEL.read_bytes()).hexdigest()
+    HASH.write_text(f"{hash_wert}  {MODEL.name}\n")
+    print(f"SHA-256: {hash_wert} -> {HASH.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

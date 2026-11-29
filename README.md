@@ -60,10 +60,25 @@ Antwort (gekürzt):
 - Python-Version: über `.python-version` (3.12)
 - Auto-Deploy: *After CI Checks Pass* → eine neue Version geht nur online, wenn die Tests grün sind
 
+## Supply-Chain-Sicherheit
+
+| Prüfung | Wo | Schützt vor |
+|---|---|---|
+| Gepinnte Versionen (`==`) in `requirements.txt` | Build | ungewollten oder manipulierten neuen Paketversionen |
+| `pip-audit` gegen bekannte Schwachstellen (CVE/PyPI Advisory DB) | CI bei jedem Push + wöchentlich | Paketen mit bekannten Sicherheitslücken |
+| SHA-256 des Modells (`model/flugpreis_model.joblib.sha256`) | CI **und** beim Start der API | manipuliertem Modell-Artefakt (joblib = Pickle, kann beim Laden Code ausführen) |
+| Dependabot | GitHub, wöchentlich | veralteten Abhängigkeiten und Actions |
+
+Lokal prüfen:
+```bash
+pip-audit -r requirements.txt
+cd model && shasum -a 256 -c flugpreis_model.joblib.sha256
+```
+
 ## Modell neu trainieren
 
 Datensatz *Flight Price Prediction* (Kaggle, Shubham Bathwal) als `data/Clean_Dataset.csv` ablegen,
-dann `python Code/train.py`. Der Datensatz ist nicht im Repository enthalten.
+dann `python Code/train.py`. Das Skript schreibt auch den neuen SHA-256-Hash. Der Datensatz ist nicht im Repository enthalten.
 
 ## Daten & Grenzen
 
