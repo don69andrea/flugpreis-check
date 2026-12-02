@@ -34,6 +34,19 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit -r requirements.txt --strict
+      - name: Eigener Code auf Sicherheitsprobleme (Bandit, SAST)
+        run: |
+          pip install bandit==1.9.4
+          bandit -r Code
       - name: Integrität des Modells (SHA-256)
         working-directory: model
         run: sha256sum -c flugpreis_model.joblib.sha256
+      # Action auf Commit-SHA gepinnt statt auf Tag: Tags können umgehängt werden
+      # (so geschehen beim Angriff auf trivy-action im März 2026).
+      - name: Secrets und Fehlkonfigurationen im Repo (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          exit-code: "1"

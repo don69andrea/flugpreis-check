@@ -67,11 +67,15 @@ Antwort (gekürzt):
 | Gepinnte Versionen (`==`) in `requirements.txt` | Build | ungewollten oder manipulierten neuen Paketversionen |
 | `pip-audit` gegen bekannte Schwachstellen (CVE/PyPI Advisory DB) | CI bei jedem Push + wöchentlich | Paketen mit bekannten Sicherheitslücken |
 | SHA-256 des Modells (`model/flugpreis_model.joblib.sha256`) | CI **und** beim Start der API | manipuliertem Modell-Artefakt (joblib = Pickle, kann beim Laden Code ausführen) |
+| Bandit (SAST) | CI | Sicherheitsfehlern im eigenen Python-Code (z. B. `eval`, Shell-Injection) |
+| Trivy (`fs`, Secrets + Misconfig) | CI | versehentlich eingecheckten Passwörtern/API-Keys und Fehlkonfigurationen |
+| Third-Party-Action auf Commit-SHA gepinnt | CI | umgehängten Tags einer kompromittierten Action |
 | Dependabot | GitHub, wöchentlich | veralteten Abhängigkeiten und Actions |
 
 Lokal prüfen:
 ```bash
 pip-audit -r requirements.txt
+bandit -r Code
 cd model && shasum -a 256 -c flugpreis_model.joblib.sha256
 ```
 
